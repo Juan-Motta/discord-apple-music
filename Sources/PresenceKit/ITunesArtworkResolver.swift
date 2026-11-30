@@ -36,12 +36,12 @@ public let searchITunes: ITunesSearch = { term, entity in
     return try JSONDecoder().decode(Page.self, from: data).results
 }
 
-/// An artist's songs, newest first, straight from the catalog (no search index involved).
-public let lookupArtistSongs: ITunesArtistSongs = { artistID in
+/// Reads an artist's catalog straight from the lookup API (no search index involved).
+func lookupArtistCatalog(_ artistID: Int, entity: String) async throws -> [ITunesResult] {
     var components = URLComponents(string: "https://itunes.apple.com/lookup")!
     components.queryItems = [
         .init(name: "id", value: String(artistID)),
-        .init(name: "entity", value: "song"),
+        .init(name: "entity", value: entity),
         .init(name: "sort", value: "recent"),
         .init(name: "limit", value: "200"),
     ]
@@ -50,8 +50,18 @@ public let lookupArtistSongs: ITunesArtistSongs = { artistID in
     let (data, response) = try await URLSession.shared.data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
     struct Page: Decodable { var results: [ITunesResult] }
+    return try JSONDecoder().decode(Page.self, from: data).results
+}
+
+/// An artist's songs, newest first.
+public let lookupArtistSongs: ITunesArtistSongs = { artistID in
     // The first result is the artist itself.
-    return try JSONDecoder().decode(Page.self, from: data).results.filter { $0.trackName != nil }
+    try await lookupArtistCatalog(artistID, entity: "song").filter { $0.trackName != nil }
+}
+
+/// An artist's albums, newest first.
+public let lookupArtistAlbums: ITunesArtistSongs = { artistID in
+    try await lookupArtistCatalog(artistID, entity: "album").filter { $0.collectionName != nil }
 }
 
 /// iTunes search returns nothing for any term containing "$" (e.g. "bbno$"), so drop it.
@@ -110,13 +120,19 @@ func artwork(from result: ITunesResult, includeTrack: Bool) -> Artwork? {
 public actor ITunesArtworkResolver: ArtworkResolver {
     private let search: ITunesSearch
     private let artistSongs: ITunesArtistSongs
+    private let artistAlbums: ITunesArtistSongs
     private var cache: [String: Artwork?] = [:]
     private var order: [String] = []
     private let cacheLimit = 200
 
-    public init(search: @escaping ITunesSearch = searchITunes, artistSongs: @escaping ITunesArtistSongs = lookupArtistSongs) {
+    public init(
+        search: @escaping ITunesSearch = searchITunes,
+        artistSongs: @escaping ITunesArtistSongs = lookupArtistSongs,
+        artistAlbums: @escaping ITunesArtistSongs = lookupArtistAlbums
+    ) {
         self.search = search
         self.artistSongs = artistSongs
+        self.artistAlbums = artistAlbums
     }
 
     public func resolve(_ track: Track) async -> Artwork? {
@@ -156,12 +172,16 @@ public actor ITunesArtworkResolver: ArtworkResolver {
             }
         }
 
-        // Last resort: the search index misses some catalog songs entirely, so read the lead
-        // artist's catalog directly. Only reached on a miss, and misses are cached.
+        // Last resort: the search index misses some catalog songs and albums entirely, so read
+        // the lead artist's catalog directly. Only reached on a miss, and misses are cached.
         let artists = try await search(searchTerm(leadArtist(track.artist)), .musicArtist)
         for id in artists.filter({ sameArtist($0.artistName, track.artist) }).compactMap(\.artistId).prefix(2) {
             if let match = bestSong(try await artistSongs(id)) {
                 return artwork(from: match, includeTrack: true)
+            }
+            // The songs lookup only returns the newest 200; albums reach further back.
+            if !album.isEmpty, let match = try await artistAlbums(id).first(where: { normalize($0.collectionName) == album }) {
+                return artwork(from: match, includeTrack: false)
             }
         }
         return nil

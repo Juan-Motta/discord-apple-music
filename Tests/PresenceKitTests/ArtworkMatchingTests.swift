@@ -133,4 +133,21 @@ private struct URLErrorStub: Error {}
             artistSongs: { _ in [other] })
         #expect(await resolver.resolve(track) == nil)
     }
+
+    @Test func fallsBackToTheAlbumInTheArtistsCatalogWhenSearchMissesBoth() async {
+        // Real case: "Life is Beautiful" by Lil Peep. Search finds neither the song nor
+        // "Come Over When You're Sober, Pt. 2", and the song isn't among the artist's newest 200.
+        let peep = Track(id: "P1", title: "Life is Beautiful", artist: "Lil Peep", album: "Come Over When You're Sober, Pt. 2", duration: 207)
+        let albums = [
+            ITunesResult(artistName: "Lil Peep", collectionName: "Come Over When You're Sober, Pt. 2 (og version)", artworkUrl100: "https://img/og/100x100bb.jpg"),
+            ITunesResult(artistName: "Lil Peep", collectionName: "Come Over When You're Sober, Pt. 2", artworkUrl100: "https://img/pt2/100x100bb.jpg", collectionViewUrl: "https://music/pt2?uo=4"),
+        ]
+        let fake = FakeSearch([.musicArtist: [ITunesResult(artistName: "Lil Peep", artistId: 9)]])
+        let resolver = ITunesArtworkResolver(
+            search: { term, entity in await fake.search(term, entity) },
+            artistSongs: { _ in [] },
+            artistAlbums: { id in id == 9 ? albums : [] })
+        let artwork = await resolver.resolve(peep)
+        #expect(artwork == Artwork(imageURL: "https://img/pt2/512x512bb.jpg", albumURL: "https://music/pt2"))
+    }
 }

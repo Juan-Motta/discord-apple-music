@@ -56,7 +56,8 @@ public enum UpdateFeed {
     }
 
     public static func check(current: AppVersion) async throws -> AvailableUpdate? {
-        var request = URLRequest(url: latestReleaseURL, timeoutInterval: 15)
+        // GitHub allows caching this for 60 s; a check right after a release must see it.
+        var request = URLRequest(url: latestReleaseURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }

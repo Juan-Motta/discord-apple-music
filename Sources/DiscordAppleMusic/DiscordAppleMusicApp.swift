@@ -14,6 +14,14 @@ struct DiscordAppleMusicApp: App {
             ContentView(controller: controller, updater: updater, tabs: tabs)
         }
         .windowResizability(.contentSize)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    tabs.select(.about)
+                    Task { await updater.check() }
+                }
+            }
+        }
     }
 }
 

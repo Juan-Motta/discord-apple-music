@@ -510,6 +510,10 @@ private struct UpdateRow: View {
                 case .upToDate:
                     Label("Up to date", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.secondary)
+                    Button("Check for Updates", systemImage: "arrow.clockwise") { Task { await updater.check() } }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Check for Updates")
                 case .available(let update):
                     Button("Update to \(update.version.description)") { Task { await updater.install(update) } }
                         .buttonStyle(.borderedProminent)

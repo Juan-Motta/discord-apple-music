@@ -54,7 +54,7 @@ Open the app again to turn it off or change what's shown. The card at the top pr
 - the "Listen on Apple Music" button
 - what the member list shows next to your name: song, artist, or song + artist
 
-The app is in English and Spanish; it follows your Mac's language, or pick one under **About → Language**. The **About** tab also has a link to report a bug, and shows the app's version. When a newer release is out, an **Update** button downloads it, checks that it's signed by the same developer, and restarts the app on the new version.
+The app is in English and Spanish; it follows your Mac's language, or pick one under **About → Language**. The **About** tab also has a link to report a bug, and shows the app's version. It checks for updates when it opens; to check again, use **Discord Apple Music → Check for Updates…** in the menu bar. When a newer release is out, an **Update** button downloads it, checks that it's signed by the same developer, and restarts the app on the new version.
 
 ## Permissions
 
